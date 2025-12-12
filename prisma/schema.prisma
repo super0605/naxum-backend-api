@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  LEADER
+  MEMBER
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum TaskStatus {
+  OPEN
+  COMPLETED
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  phone           String   @unique
+  passwordHash    String
+  name            String
+  role            UserRole
+  invitedByUserId String?
+  invitedBy       User?    @relation("UserInvites", fields: [invitedByUserId], references: [id])
+  invites         User[]   @relation("UserInvites")
+
+  createdInvitations Invitation[] @relation("InviterInvitations")
+  receivedInvitations Invitation[] @relation("InviteeInvitations")
+  tasksCreated       Task[]       @relation("TasksCreated")
+  tasksAssigned      Task[]       @relation("TasksAssigned")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([invitedByUserId])
+}
+
+model Invitation {
+  id            String           @id @default(cuid())
+  inviterUserId String
+  inviter       User             @relation("InviterInvitations", fields: [inviterUserId], references: [id])
+
+  inviteePhone  String
+  inviteeName   String?
+  inviteeUserId String?
+  inviteeUser   User?            @relation("InviteeInvitations", fields: [inviteeUserId], references: [id])
+
+  status        InvitationStatus @default(PENDING)
+  token         String           @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([inviterUserId])
+  @@index([inviteePhone])
+  @@index([inviteeUserId])
+}
+
+model Task {
+  id               String     @id @default(cuid())
+  createdByUserId  String
+  assignedToUserId String
+  createdBy        User       @relation("TasksCreated", fields: [createdByUserId], references: [id])
+  assignedTo       User       @relation("TasksAssigned", fields: [assignedToUserId], references: [id])
+
+  title       String
+  description String?
+  status      TaskStatus   @default(OPEN)
+  completedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdByUserId])
+  @@index([assignedToUserId])
+  @@index([status])
+}
